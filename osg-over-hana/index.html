@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Running ABAP over a plain HANA schema · oisee</title>
+<meta name="description" content="Field notes from open-steamgate: what it took to run real ABAP over the schema an SAP system leaves in HANA, read-only and with no application server. Client handling, code as rows, the island, routes in tables, and why the next step is to stop generating.">
+<meta property="og:title" content="Running ABAP over a plain HANA schema: what it took">
+<meta property="og:description" content="98 of 115 requests equal to the system, 0 silently wrong, 0 writes. Nine things we had to learn, and what changes next.">
+<meta property="og:image" content="https://oois.ee/osg-over-hana/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://oois.ee/osg-over-hana/">
+<meta property="og:type" content="article">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../avatar.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap">
+<style>
+/* Layout: one reading column, steps as a numbered rail, screenshots framed like panes of an editor */
+:root {
+  --bg: #f6f7f5;
+  --paper: #ffffff;
+  --fg: #1d2421;
+  --muted: #5b6862;
+  --line: #d9dfdb;
+  --accent: #0f6b52;
+  --accent-soft: #e2f0ea;
+  --warn: #8a5a00;
+  --warn-soft: #fbf1dc;
+  --code-bg: #eef1ef;
+  --display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121715; --paper: #1a201d; --fg: #e3e9e5; --muted: #9aa8a1; --line: #2c3531;
+    --accent: #5cc9a3; --accent-soft: #183028; --warn: #e8b85c; --warn-soft: #2d2512; --code-bg: #202825;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121715; --paper: #1a201d; --fg: #e3e9e5; --muted: #9aa8a1; --line: #2c3531;
+  --accent: #5cc9a3; --accent-soft: #183028; --warn: #e8b85c; --warn-soft: #2d2512; --code-bg: #202825;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font: 16px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 40px 80px;
+}
+main { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 56px; }
+section { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
+h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); font-weight: 800; letter-spacing: -0.02em; }
+h1 code { font-family: var(--mono); font-weight: 500; color: var(--accent); background: none; padding: 0; font-size: 0.92em; }
+h2 { font-size: 1.6rem; font-weight: 800; display: flex; gap: 14px; align-items: baseline; }
+h2 .n { font-family: var(--mono); font-weight: 500; font-size: 1rem; color: var(--accent); border: 1.5px solid var(--accent); border-radius: 6px; padding: 0 8px; flex: none; }
+h3 { font-size: 1.15rem; font-weight: 600; margin-top: 8px; }
+p { margin: 0; max-width: 65ch; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--mono); font-size: 0.88em; background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+pre { margin: 0; background: var(--code-bg); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font: 13.5px/1.55 var(--mono); }
+pre code { background: none; padding: 0; font-size: inherit; }
+.eyebrow { font: 500 12px/1 var(--mono); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.lede { font-size: 1.15rem; color: var(--fg); }
+.meta { color: var(--muted); font-size: 0.92rem; }
+header { display: flex; flex-direction: column; gap: 18px; }
+.pkgs { display: flex; flex-wrap: wrap; gap: 8px; }
+.pkgs span { font: 500 13px/1 var(--mono); padding: 7px 10px; border-radius: 6px; background: var(--paper); border: 1px solid var(--line); }
+.pkgs span:first-child { border-color: var(--accent); color: var(--accent); }
+.note { background: var(--warn-soft); border-left: 3px solid var(--warn); padding: 12px 16px; border-radius: 0 8px 8px 0; max-width: 65ch; }
+.note b { color: var(--warn); }
+.tbl { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 9px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 12px/1.3 var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+tr:last-child td { border-bottom: none; }
+td.num { text-align: right; }
+.routes td:first-child { color: var(--muted); }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
+.stat { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font: 800 1.9rem/1.1 var(--display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.stat span { color: var(--muted); font-size: 0.88rem; }
+.steps { display: flex; flex-direction: column; gap: 28px; counter-reset: step; padding: 0; margin: 0; list-style: none; }
+.steps li { display: grid; grid-template-columns: 34px 1fr; gap: 14px; counter-increment: step; }
+.steps li::before { content: counter(step); font: 500 13px/30px var(--mono); text-align: center; width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.steps .body { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+figure img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: #fff; box-shadow: 0 1px 0 var(--line); }
+figcaption { font-size: 0.85rem; color: var(--muted); }
+.pair { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.pair figure { flex: 1 1 260px; min-width: 0; }
+ul { margin: 0; padding-left: 1.2em; max-width: 65ch; display: flex; flex-direction: column; gap: 6px; }
+footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 20px; }
+</style>
+
+</head>
+<body>
+<main>
+<p class="meta"><a href="../">oisee</a></p>
+<header>
+  <div class="eyebrow">open-steamgate · field notes · November 2026</div>
+  <h1>Running ABAP over a plain HANA schema: what it took</h1>
+  <p class="lede">open-steamgate runs real ABAP outside an SAP system. This autumn we pointed it at the database an SAP system leaves behind: the ordinary schema in HANA, with no application server. These are the things we had to learn, in the order they hurt.</p>
+  <p class="meta">This is a check of your own code on your own database, read-only and on loopback. It is not a way to run an SAP system. Numbers are from our rehearsal database; object names of the system are left out on purpose.</p>
+</header>
+
+<section>
+  <div class="stats">
+    <div class="stat"><b>98 / 115</b><span>requests of one sample OData service equal to the system's answers</span></div>
+    <div class="stat"><b>0</b><span>silently wrong answers</span></div>
+    <div class="stat"><b>0</b><span>writes to the system's schema</span></div>
+    <div class="stat"><b>~90 s</b><span>to read a system's whole customer code (11 820 objects)</span></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="n">1</span>The client belongs in the database</h2>
+  <p>Transpiled ABAP has no implicit client: a <code>SELECT</code> from a client-dependent table sees every client. Changing the generated SQL in two engines was the obvious fix and the wrong one.</p>
+  <p>We put it in HANA instead, in a schema of our own: one view per client-dependent table with <code>WHERE MANDT = SESSION_CONTEXT('CLIENT')</code>, one synonym per client-independent table, and the session's schema set to ours. The client is given when connecting; setting it later in the session is refused, the connect option works. No generated SQL changed, and the system's schema is never written.</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Read-only by construction, and proven per run</h2>
+  <ul>
+    <li>The session opens read-only and a statement gate lets queries through, nothing else.</li>
+    <li>"The write was refused" counts only as the database's own error code for it, not as the absence of an error.</li>
+    <li>Every run ends with a trace check: zero writes, and a positive control in the same trace. A "zero" from an instrument that was switched off looks the same as a real zero; we were caught by that once.</li>
+    <li>The only DDL is views and synonyms in our own schema.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">3</span>The code is rows, not files</h2>
+  <p>Sources sit compressed in <code>REPOSRC</code>; classes, dictionary types, CDS and service definitions each have their own tables. A small read-only Go program dumps them, and a converter writes an abapGit repository from the dump.</p>
+  <p>Two measurements kept us honest: 104 of 104 ABAP files came out hash-identical across runs, and one derived dictionary attribute was checked against the live system before it stopped answering, 1121 of 1121 rows equal. Some things are derived, not stored; you only find out which by comparing.</p>
+</section>
+
+<section>
+  <h2><span class="n">4</span>You cannot build everything: the island</h2>
+  <p>A system holds millions of source rows. We build an island: start from roots (a service, a package, a class), pull what they name, repeat until nothing new arrives. On the first sample service that took 8 rounds and 41 layers. What still does not resolve becomes a loud stub at method level, so a missing piece fails where it is called, with its name.</p>
+  <p>Roots have to be chosen. A game's push-channel class pulled in an AI library: of 128 objects in the closure, 19 were the game. Cutting by named roots kept 28 and left 96 out. The cut follows literal names only; a class reached by a computed name needs its own root, and the tool says when it sees one.</p>
+</section>
+
+<section>
+  <h2><span class="n">5</span>Some data is not rows either</h2>
+  <p>MIME objects are stored as compressed data clusters. Reading one took a cluster parser and an LZH decoder. The proof was simple: a 52 216-byte story file read out of <code>WWWDATA</code> has the same SHA-256 as the file in the public repository it came from. An export loses that file; reading it in place does not.</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>Routes live in tables, in a different shape</h2>
+  <div class="tbl"><table>
+    <thead><tr><th>What we assumed</th><th>What the tables hold</th></tr></thead>
+    <tbody>
+      <tr><td>an HTTP node has a URL</td><td>a node has a parent; the path is the walk up to the virtual host</td></tr>
+      <tr><td>a node is active or not</td><td>activation is in another table, and a node is served only if every node above it is active (of 463 nodes with a handler, 342 were inactive)</td></tr>
+      <tr><td>one node, one handler</td><td>a node can have a chain of handlers run in order; we do not mount those</td></tr>
+      <tr><td>push channels are files</td><td>one row per application: path, class, stateful or not</td></tr>
+    </tbody>
+  </table></div>
+  <p>With that, the system's own HTTP handler answers on its own path, and the game plays in a browser over a websocket, all from the database. <a href="../rescue-zork/">The worked example</a> has the screenshots.</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>What the transpiler lacked</h2>
+  <p>Real code found real gaps. Two are fixed upstream in <a href="https://github.com/abaplint/transpiler">abaplint/transpiler</a> 2.14.38: <code>EXPORT</code>/<code>IMPORT</code> to shared memory (<a href="https://github.com/abaplint/transpiler/pull/2134">#2134</a>) and the <code>decfloat16</code> type (<a href="https://github.com/abaplint/transpiler/pull/2135">#2135</a>). The rest is a queue of small pull requests, tracked in <a href="https://github.com/abaplint/transpiler/issues/2272">#2272</a>: literals in SQL text, dynamic <code>ORDER BY</code>, load order of class constructors, loops over joins.</p>
+</section>
+
+<section>
+  <h2><span class="n">8</span>Rules we now work by</h2>
+  <ul>
+    <li><b>A fake may not invent fields.</b> Three times a test double "knew" a field or an API the real thing does not have, and the tests stayed green. Every fake is now checked against a recording of the real one.</li>
+    <li><b>Parse first, redact after.</b> Masking secrets before parsing output corrupted numbers.</li>
+    <li><b>Compare as a funnel.</b> Registered, builds, <code>$metadata</code> equal, data equal, and count the silently wrong separately. For one sample service: 98 of 115 requests equal, 12 failing loudly (a kind of value help we do not serve), 5 different by design, 0 silently wrong.</li>
+    <li><b>Record the oracle while the system answers.</b> After the application server stops, there is nothing left to compare with.</li>
+    <li><b>Only your own code leaves the machine.</b> No vendor code from a dump in a repository, no dumps in public, no images, backups or keys passed around.</li>
+  </ul>
+</section>
+
+<section>
+  <h2><span class="n">9</span>What changes next: stop generating</h2>
+  <p>Today open-steamgate knows a CDS view at build time. A Node generator reads the source and writes ABAP for it: a class with the row type, a registry entry, a model and a data provider class per view. It works, and it is the wrong shape: the knowledge lives in a generator, not in the running system.</p>
+  <p>On an SAP system, code asks at run time. <b>XCO</b> is SAP's released ABAP library for that (<code>xco_cp_*</code>): it reads repository metadata, such as a CDS entity's fields, keys, associations and annotations, through a typed API. <a href="https://github.com/open-abap/open-abap-xco">open-abap-xco</a> is Lars Hvam's open implementation for transpiled ABAP, and since transpiler 2.14.38 every CDS entity is registered in the runtime's dictionary with its metadata (<a href="https://github.com/abaplint/transpiler/pull/2264">#2264</a>), which is what XCO reads.</p>
+  <div class="tbl"><table>
+    <thead><tr><th></th><th>Generate at build time (ours today)</th><th>Ask at run time (XCO)</th></tr></thead>
+    <tbody>
+      <tr><td>Where the model lives</td><td>in generated classes, one set per view</td><td>in the dictionary, read through one API</td></tr>
+      <tr><td>Adding a view</td><td>run the generators, rebuild</td><td>the view is there; a generic service finds it</td></tr>
+      <tr><td>Same code on an SAP system</td><td>no: the generator is Node</td><td>yes: the same ABAP calls the same API</td></tr>
+      <tr><td>Risk</td><td>generator and runtime disagree</td><td>one source of truth</td></tr>
+    </tbody>
+  </table></div>
+  <p>So the plan is one generic model and data provider pair that takes a view name, reads the model through XCO and selects from the view dynamically. Our generic query layer (filters, navigation, expand, writes, analytics) stays as the engine; only where it gets its metadata changes. Behaviour definitions (RAP) will need the same two steps before they can follow: metadata in the dictionary, and a read side.</p>
+  <p>It also closes the loop with this page: metadata read at run time can come from the transpiler's dictionary today, and from a system's own dictionary tables tomorrow, through the same API.</p>
+</section>
+
+<footer>Code: <a href="https://github.com/oisee/open-steamgate">open-steamgate</a> (<code>docs/hana-rescue.md</code>, <code>docs/hana-serve-icf.md</code>). The worked example with screenshots: <a href="../rescue-zork/">Rescue $ZORK</a>.</footer>
+</main>
+</body>
+</html>
