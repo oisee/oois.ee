@@ -8,6 +8,7 @@
 <meta name="description" content="Набросок: нейросеть с вниманием, у которой каждый вес занимает один бит, целиком на Z80. Как устроена, как обучена, что показали эмуляторы и что с этим делать дальше.">
 <meta property="og:title" content="Битовый трансформер на Z80 (набросок)">
 <meta property="og:description" content="486 912 однобитных весов, XOR и popcount, 12 секунд на историю на ZX Spectrum 128K. В эмуляторах совпало с эталоном бит в бит; на железе ещё не запускалось.">
+<meta property="og:image" content="https://oois.ee/bit-transformer-z80/zx128.png">
 <meta property="og:url" content="https://oois.ee/bit-transformer-z80/">
 <meta property="og:type" content="article">
 <link rel="icon" href="../avatar.png">
@@ -96,7 +97,7 @@ figcaption { font-size: 0.85rem; color: var(--muted); }
 ul { margin: 0; padding-left: 1.2em; max-width: 65ch; display: flex; flex-direction: column; gap: 6px; }
 footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--line); padding-top: 20px; }
 </style>
-<style>ol,ul{margin:0;padding-left:1.3rem;max-width:65ch;display:flex;flex-direction:column;gap:10px}</style>
+<style>figure{margin:0;display:flex;flex-direction:column;gap:8px}figure img{max-width:100%;height:auto;border-radius:8px;border:1px solid var(--line);image-rendering:pixelated}figcaption{color:var(--muted);font-size:.9rem;max-width:65ch}ol,ul{margin:0;padding-left:1.3rem;max-width:65ch;display:flex;flex-direction:column;gap:10px}</style>
 </head>
 <body>
 <main>
@@ -185,7 +186,23 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--li
   <h2><span class="n">5</span>Лента для 128K и Agon Light 2</h2>
   <p>Собраны две версии, обе проверены только в эмуляторах.</p>
   <p><b>ZX Spectrum 128K, файл <code>nano128.tap</code>.</b> На ленте 75 КБ: загрузчик, программа и четыре блока весов, которые она сама раскладывает по банкам. Грузится около 8 минут. Оболочка написана на Nanz, языке компилятора MinZ, и использует консоль, сделанную для Z-машины: шрифт из ПЗУ, опрос клавиатуры, строчный редактор. Факты вводятся по одному, вопрос запускает расчёт, цвет бордюра показывает номер слоя.</p>
+  <figure>
+    <img src="zx128.gif" width="704" height="608" alt="Экран ZX Spectrum 128K: вводятся четыре факта и два вопроса, программа отвечает SAFE и KEY">
+    <figcaption>Запись из эмулятора Spectrum 128K (безголовый mzx из MinZ), в настоящем темпе: клавиши нажимаются через матрицу клавиатуры, каждая пауза перед ответом — это 12 секунд расчёта. Не настоящая машина. <a href="zx128.png">Последний кадр</a>.</figcaption>
+  </figure>
   <p><b>Agon Light 2, файл <code>NANO.BIN</code>.</b> Тот же код модели работает в режиме Z80 под MOS. Банков там нет, поэтому нужный слой копируется в окно на 15 КБ одной командой LDIR; это около 10 мс на историю. История и вопрос вводятся одной строкой.</p>
+  <pre><code>Agon Console8 MOS Version 2.3.3 Rainbow
+
+/ *load nano.bin
+/ *run
+z80-nano: 486912 one-bit weights, XOR + popcount, on an Agon
+One line: four facts and a question. D = example, empty line = quit.
+&gt; D
+MIA HAS KEY. TOM HAS COIN. KEY OPENS BOX. COIN OPENS SAFE. WHAT CAN TOM OPEN?
+= SAFE
+&gt; PAT IS IN CAVE. CAVE HAS BED. GUS IS IN SHOP. SHOP HAS LAMP. what can gus see
+= LAMP</code></pre>
+  <p class="meta">Вывод эмулятора Agon (fab-agon-emulator, текстовый режим). Счётчик тиков после ответов убран: в этом прогоне процессор эмулятора не был ограничен по скорости. Графического снимка с Agon пока нет.</p>
   <p>В эмуляторе Agon с настоящей MOS 60 историй из 60 дали тот же ответ, что эталон. Время там вышло около 3 секунд на историю, но это время по часам на загруженном компьютере, и доверять ему нельзя. Расчёт по таблице тактов eZ80 даёт 0,6 секунды. Настоящее число даст только плата.</p>
 </section>
 
