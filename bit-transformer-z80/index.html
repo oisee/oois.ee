@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Битовый трансформер на Z80 (набросок) · oisee</title>
-<meta name="description" content="Набросок: нейросеть с вниманием, у которой каждый вес занимает один бит, целиком на Z80. Как устроена, как обучена, что показали эмуляторы и что с этим делать дальше.">
-<meta property="og:title" content="Битовый трансформер на Z80 (набросок)">
-<meta property="og:description" content="486 912 однобитных весов, XOR и popcount, 12 секунд на историю на ZX Spectrum 128K. В эмуляторах совпало с эталоном бит в бит; на железе ещё не запускалось.">
+<title>A bit transformer on a Z80 (draft) · oisee</title>
+<meta name="description" content="Draft: a neural network with attention where every weight is one bit, running entirely on a Z80. How it is built, how it was trained, what emulators showed, and what to do with it next.">
+<meta property="og:title" content="A bit transformer on a Z80 (draft)">
+<meta property="og:description" content="486,912 one-bit weights, XOR and popcount, 12 seconds per story on a ZX Spectrum 128K. Bit-exact against the reference in emulators; not yet run on hardware.">
 <meta property="og:image" content="https://oois.ee/bit-transformer-z80/zx128.png">
 <meta property="og:url" content="https://oois.ee/bit-transformer-z80/">
 <meta property="og:type" content="article">
@@ -101,96 +101,96 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--li
 </head>
 <body>
 <main>
-<p class="meta"><a href="../">oisee</a></p>
+<p class="meta"><a href="../">oisee</a> · <a href="ru/">по-русски</a></p>
 <header>
-  <div class="eyebrow">z80-nano · набросок · ноябрь 2026</div>
-  <h1>Битовый трансформер на Z80</h1>
-  <p class="lede">Мы обучили нейросеть с вниманием, у которой каждый вес и каждая активация занимают один бит, и запустили её целиком на Z80. Она читает четыре факта, отвечает на вопрос, требующий сложить два из них, и на ZX Spectrum 128K тратит на это 12 секунд.</p>
-  <p class="note"><b>Набросок.</b> Текст и числа могут измениться. В эмуляторах результат совпал с эталоном бит в бит на 6000 историй; на настоящем железе программа пока не запускалась.</p>
+  <div class="eyebrow">z80-nano · draft · November 2026</div>
+  <h1>A bit transformer on a Z80</h1>
+  <p class="lede">We trained a neural network with attention in which every weight and every activation is one bit, and ran all of it on a Z80. It reads four facts, answers a question that needs two of them combined, and takes 12 seconds to do so on a ZX Spectrum 128K.</p>
+  <p class="note"><b>Draft.</b> Text and numbers may change. In emulators the result matched the reference bit for bit on 6000 stories; the program has not yet run on real hardware.</p>
 </header>
 
 <section>
   <div class="stats">
-    <div class="stat"><b>486 912</b><span>однобитных весов, 60 864 байта</span></div>
-    <div class="stat"><b>0,982</b><span>верных ответов на сочетаниях фактов, которых не было в обучении</span></div>
-    <div class="stat"><b>12,1 с</b><span>на историю при 3,5 МГц, 42,45 миллиона тактов</span></div>
-    <div class="stat"><b>6000 / 6000</b><span>историй совпали с эталоном бит в бит в эмуляторе</span></div>
+    <div class="stat"><b>486,912</b><span>one-bit weights, 60,864 bytes</span></div>
+    <div class="stat"><b>0.982</b><span>correct on combinations of facts never seen in training</span></div>
+    <div class="stat"><b>12.1 s</b><span>per story at 3.5 MHz, 42.45 million T-states</span></div>
+    <div class="stat"><b>6000 / 6000</b><span>stories equal to the reference, bit for bit, in the emulator</span></div>
   </div>
 </section>
 
 <section>
-  <h2><span class="n">1</span>Из чего это выросло</h2>
-  <p>Вся сеть считается одной операцией: XOR двух битовых строк и подсчёт единиц в результате. Если веса и входы равны +1 или −1 и записаны битами, то скалярное произведение двух векторов длины N равно <code>N − 2·popcount(a XOR w)</code>. Умножений нет совсем.</p>
-  <p>Идея не наша. Двоичные сети известны с середины 2010-х: BinaryConnect и XNOR-Net показали, что веса и активации можно сжать до одного бита, а BitNet позже перенёс похожий подход на трансформеры с весами из трёх значений. Эти названия приведены по памяти, первоисточники для статьи не перечитывались.</p>
-  <p>На Z80 эта операция ложится хорошо. Команда XOR есть, а popcount заменяет таблица на 256 байт. Наше ядро читает веса через стек командой POP, а биты входа заранее вписывает прямо в операнды команд XOR, то есть программа переписывает сама себя перед каждым слоем. Один вес стоит 4,8 такта; строка из 128 весов с порогом стоит 608 тактов.</p>
-  <p>Сравнение с порогом заменяет функцию активации. Нейрон выдаёт 1, если несовпавших битов меньше порога, и 0 в остальных случаях. Нормализация, которая нужна при обучении, после него сворачивается в этот один целый порог на нейрон.</p>
+  <h2><span class="n">1</span>Where it comes from</h2>
+  <p>The whole network is computed with one operation: XOR two bit strings and count the ones in the result. If weights and inputs are +1 or −1 and stored as bits, the dot product of two vectors of length N is <code>N − 2·popcount(a XOR w)</code>. There are no multiplications at all.</p>
+  <p>The idea is not ours. Binary networks have been known since the mid-2010s: BinaryConnect and XNOR-Net showed that weights and activations can be squeezed to one bit, and BitNet later took a similar approach to transformers with three-valued weights. These names are given from memory; the original papers were not re-read for this article.</p>
+  <p>The operation suits a Z80 well. XOR is an instruction, and a 256-byte table stands in for popcount. Our kernel reads the weights through the stack with POP, and writes the input bits straight into the operands of the XOR instructions beforehand, so the program rewrites itself before every layer. One weight costs 4.8 T-states; a row of 128 weights with its threshold costs 608.</p>
+  <p>A comparison with a threshold replaces the activation function. A neuron outputs 1 if fewer bits mismatch than its threshold, and 0 otherwise. The normalisation that training needs folds, after training, into that one integer threshold per neuron.</p>
 </section>
 
 <section>
-  <h2><span class="n">2</span>Как устроена сеть</h2>
-  <p>Сеть читает текст по словам и отвечает одним словом из 32.</p>
+  <h2><span class="n">2</span>How the network is built</h2>
+  <p>The network reads text word by word and answers with one word out of 32.</p>
   <ol>
-    <li><b>Слова.</b> Текст режется на слова и знаки препинания, не больше 28 штук. История из четырёх фактов и вопроса даёт 21–24.</li>
-    <li><b>Биты слова.</b> Каждое слово превращается в 128 бит. Для этого складываются строки таблицы, выбранные по буквам слова и их местам, плюс строка для номера слова; сумма по каждому биту сравнивается с порогом. Слово собирается из букв, поэтому незнакомое имя для сети остаётся осмысленным входом.</li>
-    <li><b>Вопрос и ключ.</b> В каждом слое слово получает два набора по 128 бит: «что я ищу» и «чем я являюсь». Наборы делятся на четыре головы по 32 бита.</li>
-    <li><b>Жёсткое внимание.</b> Каждая голова сравнивает «что я ищу» текущего слова с «чем я являюсь» всех предыдущих слов через XOR и popcount и выбирает одно слово с наименьшим числом несовпадений. При равенстве побеждает более раннее.</li>
-    <li><b>Копирование.</b> Биты выбранного слова берутся целиком, без арифметики. Это главное отличие от обычного трансформера, где внимание даёт взвешенную смесь.</li>
-    <li><b>Смешивание.</b> 128 бит слова и четыре раза по 128 бит от голов, всего 640 бит, проходят через 128 двоичных нейронов. Получаются новые 128 бит слова.</li>
-    <li><b>Ответ.</b> После четырёх слоёв биты последнего слова сравниваются с 32 строками, по одной на каждое слово-ответ. Побеждает строка с лучшим счётом.</li>
+    <li><b>Words.</b> The text is cut into words and punctuation marks, at most 28 of them. A story of four facts and a question gives 21–24.</li>
+    <li><b>Bits of a word.</b> Every word becomes 128 bits. Table rows chosen by the word's letters and their positions are added up, plus a row for the word's position in the text; the sum for each bit is compared with a threshold. A word is assembled from its letters, so an unfamiliar name is still a meaningful input.</li>
+    <li><b>Query and key.</b> In every layer a word gets two sets of 128 bits: "what I am looking for" and "what I am". Each set is split into four heads of 32 bits.</li>
+    <li><b>Hard attention.</b> Each head compares the query of the current word with the keys of all earlier words through XOR and popcount, and picks the one word with the fewest mismatches. On a tie the earlier word wins.</li>
+    <li><b>Copy.</b> The bits of the chosen word are taken whole, with no arithmetic. This is the main difference from an ordinary transformer, where attention gives a weighted mixture.</li>
+    <li><b>Mix.</b> The word's 128 bits and four times 128 bits from the heads, 640 bits in all, go through 128 binary neurons. The result is the word's new 128 bits.</li>
+    <li><b>Answer.</b> After four layers the bits of the last word are compared with 32 rows, one per answer word. The row with the best score wins.</li>
   </ol>
-  <p>Жёсткое внимание делает сеть читаемой. У каждой головы в каждом слое есть ровно одно слово, на которое она посмотрела, и это можно распечатать. Такой разбор мы ещё не делали.</p>
+  <p>Hard attention makes the network readable. Every head in every layer looked at exactly one word, and that can be printed. We have not done that analysis yet.</p>
 </section>
 
 <section>
-  <h2><span class="n">3</span>Как мы её учили</h2>
-  <p>Двоичная сеть выучилась только с четвёртой попытки, и каждый тупик чему-то научил.</p>
-  <p><b>Задача.</b> История состоит из четырёх перемешанных фактов о двух людях и вопроса об одном из них:</p>
+  <h2><span class="n">3</span>How we trained it</h2>
+  <p>The binary network learned only on the fourth attempt, and each dead end taught something.</p>
+  <p><b>The task.</b> A story is four shuffled facts about two people and a question about one of them:</p>
   <pre><code>MIA HAS KEY. TOM HAS COIN. KEY OPENS BOX. COIN OPENS SAFE. WHAT CAN TOM OPEN?  &gt;  SAFE</code></pre>
-  <p>Ответ требует найти Тома, его монету и то, что она открывает. Проверка идёт на трёх наборах: обычные истории, истории с именами, которых не было в обучении, и истории с сочетаниями фактов, которых не было в обучении.</p>
-  <p><b>Тупик 1: лазейка в задаче.</b> Первый учитель набрал 0,85, и это выглядело прилично. Разбор показал другое: в историях с одним человеком он отвечал верно в 0,995 случаев, а с двумя в 0,508, то есть как монетка. Он не читал имя, а шёл по единственной связи. После этого в каждой истории стало два человека.</p>
-  <p><b>Тупик 2: чтение по буквам.</b> На честной задаче символьный трансформер остался на уровне монетки при любых настройках, которые мы пробовали. Учитель, которому слова уже нарезаны, выучился до 0,961 на незнакомых сочетаниях. Учится он ступенями: сначала один вид простого вопроса, потом другой, а вопросы в два шага только после 9–16 тысяч шагов.</p>
-  <p><b>Тупик 3: свёртки.</b> По плану учеником должна была стать двоичная свёрточная сеть: она дешевле на Z80. Она не выучилась даже в вещественных числах. Значит, мешала форма сети, а не двоичность: свёртке нечем «найти это имя в истории».</p>
-  <p><b>Приём, который сработал.</b> Сеть с вниманием, двоичная с первого шага, тоже застряла на монетке. Помог плавный переход. Первые 40% обучения сеть обычная, вещественная. Затем её выход постепенно смешивается с выходом жёсткой двоичной версии той же сети, и к 80% остаётся только жёсткая. Последние 20% она доучивается уже двоичной. Градиент через знак и через выбор максимума пропускается «как будто их нет».</p>
-  <p>Попытка заострять гладкую функцию вместо смешивания провалилась: градиент исчезал, и ошибка росла.</p>
+  <p>The answer needs Tom, his coin, and what the coin opens. Testing uses three sets: ordinary stories, stories with names that never occurred in training, and stories with combinations of facts that never occurred in training.</p>
+  <p><b>Dead end 1: a shortcut in the task.</b> The first teacher scored 0.85, which looked decent. A breakdown said otherwise: on stories with one person it was right 0.995 of the time, on stories with two, 0.508, a coin flip. It did not read the name; it followed the only link there was. After that every story got two people.</p>
+  <p><b>Dead end 2: reading letter by letter.</b> On the honest task a character-level transformer stayed at coin-flip level with every setting we tried. A teacher that gets the words already cut learned to 0.961 on unseen combinations. It learns in steps: one kind of simple question first, then the other, and two-step questions only after 9–16 thousand steps.</p>
+  <p><b>Dead end 3: convolutions.</b> The plan was a binary convolutional student, because it is cheaper on a Z80. It did not learn even with real-valued weights. So the shape of the network was the obstacle, not the binarisation: a convolution has nothing to "find this name in the story" with.</p>
+  <p><b>What worked.</b> A network with attention, binary from the first step, also stuck at coin flip. A gradual switch helped. For the first 40% of training the network is ordinary and real-valued. Then its output is blended more and more with the output of the hard binary version of the same network, and by 80% only the hard one is left. For the last 20% it trains as a binary network. The gradient passes through the sign and through the choice of the maximum "as if they were not there".</p>
+  <p>Sharpening a smooth function instead of blending failed: the gradient vanished and the loss went up.</p>
   <div class="tbl"><table>
-    <thead><tr><th>Модель</th><th>Обычные</th><th>Новые имена</th><th>Незнакомые сочетания</th></tr></thead>
+    <thead><tr><th>Model</th><th>Ordinary</th><th>New names</th><th>Unseen combinations</th></tr></thead>
     <tbody>
-      <tr><td>Случайный выбор из двух кандидатов</td><td>0,50</td><td>0,50</td><td>0,50</td></tr>
-      <tr><td>Символьный учитель</td><td>0,605</td><td>0,634</td><td>0,565</td></tr>
-      <tr><td>Учитель по словам, вещественный</td><td>1,000</td><td>0,820</td><td>0,961</td></tr>
-      <tr><td>Свёрточный ученик, вещественный</td><td>0,639</td><td>0,625</td><td>0,363</td></tr>
-      <tr><td>Внимание, двоичное с первого шага</td><td>0,487</td><td>0,498</td><td>0,504</td></tr>
-      <tr><td>Внимание, двоичное с плавным переходом</td><td>0,997</td><td>0,784</td><td>0,982</td></tr>
+      <tr><td>Random pick of the two candidates</td><td>0.50</td><td>0.50</td><td>0.50</td></tr>
+      <tr><td>Character-level teacher</td><td>0.605</td><td>0.634</td><td>0.565</td></tr>
+      <tr><td>Word-level teacher, real-valued</td><td>1.000</td><td>0.820</td><td>0.961</td></tr>
+      <tr><td>Convolutional student, real-valued</td><td>0.639</td><td>0.625</td><td>0.363</td></tr>
+      <tr><td>Attention, binary from the first step</td><td>0.487</td><td>0.498</td><td>0.504</td></tr>
+      <tr><td>Attention, binary with the gradual switch</td><td>0.997</td><td>0.784</td><td>0.982</td></tr>
     </tbody>
   </table></div>
-  <p class="meta">По 2000 историй на набор. Последняя строка — лучшее из четырёх начальных зёрен; по четырём зёрнам на незнакомых сочетаниях вышло от 0,952 до 0,982.</p>
-  <p>Учили на 300 000 историй, 80 000 шагов, на видеокарте RTX 4060 Ti это около часа. Дистилляция от учителя в единственной паре прогонов, где мы её проверяли, не помогла.</p>
+  <p class="meta">2000 stories per set. The last row is the best of four random seeds; across the four seeds, unseen combinations ranged from 0.952 to 0.982.</p>
+  <p>Training used 300,000 stories and 80,000 steps, about an hour on an RTX 4060 Ti. Distillation from the teacher did not help in the one pair of runs where we tested it.</p>
 </section>
 
 <section>
-  <h2><span class="n">4</span>Как она работает на Z80</h2>
-  <p>Программа для Spectrum 128K делает всё сама: режет текст на слова, строит биты, считает четыре слоя и выбирает ответ. На одну историю уходит в среднем 42,45 миллиона тактов, то есть 12,1 секунды на 3,5 МГц.</p>
+  <h2><span class="n">4</span>How it runs on a Z80</h2>
+  <p>The Spectrum 128K program does everything itself: it cuts the text into words, builds the bits, computes four layers and picks the answer. One story takes 42.45 million T-states on average, which is 12.1 seconds at 3.5 MHz.</p>
   <ul>
-    <li><b>Память.</b> Код, таблицы и буферы занимают около 9 КБ в основной памяти. Каждый из четырёх слоёв лежит в своём банке памяти, по 15 104 байта, и подключается перед своим слоем.</li>
-    <li><b>Ядро.</b> Строка из 128 весов считается развёрнутым кодом без цикла: 16 раз «взять байт весов, XOR, таблица, сложить». Для смешивающего слоя со входом 640 бит счётчик не помещается в байт, поэтому каждые 16 байт сумма переносится в 16-битный регистр.</li>
-    <li><b>Внимание.</b> Сравнение двух слов — это четыре XOR и четыре обращения к таблице. По времени оно почти ничего не стоит: почти всё время уходит на строки весов.</li>
-    <li><b>Экономия.</b> Последний слой считается только для последнего слова, потому что ответ читается с него.</li>
-    <li><b>Выходной слой.</b> Единственное место с умножением: 32 раза счёт умножается на масштаб в 32-битной целой арифметике.</li>
+    <li><b>Memory.</b> Code, tables and buffers take about 9 KB of main memory. Each of the four layers sits in its own memory bank, 15,104 bytes, and is paged in before its layer runs.</li>
+    <li><b>Kernel.</b> A row of 128 weights is unrolled code with no loop: 16 times "take a weight byte, XOR, table, add". For the mixing layer with its 640-bit input the count does not fit in a byte, so every 16 bytes the sum is carried into a 16-bit register.</li>
+    <li><b>Attention.</b> Comparing two words is four XORs and four table lookups. It costs almost nothing in time: nearly all the time goes into the weight rows.</li>
+    <li><b>Saving.</b> The last layer is computed for the last word only, because the answer is read from it.</li>
+    <li><b>Output layer.</b> The only place with a multiplication: 32 times, a score is multiplied by a scale in 32-bit integer arithmetic.</li>
   </ul>
-  <p><b>Проверка бит в бит.</b> У модели есть эталон на целых числах в Python. Программа на Z80 выводит все промежуточные биты каждого слоя и ответ, и они сравниваются с эталоном. На всех 6000 проверочных историях совпали все 8,75 МБ. Второй, независимый эмулятор дал то же на 9 историях, включая число тактов.</p>
-  <p>Проверка умеет проваливаться. Три нарочно испорченные версии (OR вместо XOR, перевёрнутая строка весов, два переставленных слоя) дают расхождение на каждой истории.</p>
-  <p>Точность на Z80 та же, что у эталона: 1994 из 2000 на обычных историях, 1570 из 2000 на новых именах, 1964 из 2000 на незнакомых сочетаниях.</p>
+  <p><b>Bit-for-bit check.</b> The model has an integer reference in Python. The Z80 program outputs every intermediate bit of every layer and the answer, and they are compared with the reference. On all 6000 test stories all 8.75 MB matched. A second, independent emulator gave the same on 9 stories, including the T-state count.</p>
+  <p>The check can fail. Three deliberately broken versions (OR instead of XOR, an inverted weight row, two swapped layers) differ from the reference on every story.</p>
+  <p>Accuracy on the Z80 is that of the reference: 1994 of 2000 on ordinary stories, 1570 of 2000 on new names, 1964 of 2000 on unseen combinations.</p>
 </section>
 
 <section>
-  <h2><span class="n">5</span>Лента для 128K и Agon Light 2</h2>
-  <p>Собраны две версии, обе проверены только в эмуляторах.</p>
-  <p><b>ZX Spectrum 128K, файл <code>nano128.tap</code>.</b> На ленте 75 КБ: загрузчик, программа и четыре блока весов, которые она сама раскладывает по банкам. Грузится около 8 минут. Оболочка написана на Nanz, языке компилятора MinZ, и использует консоль, сделанную для Z-машины: шрифт из ПЗУ, опрос клавиатуры, строчный редактор. Факты вводятся по одному, вопрос запускает расчёт, цвет бордюра показывает номер слоя.</p>
+  <h2><span class="n">5</span>A tape for the 128K and a binary for the Agon Light 2</h2>
+  <p>Two builds exist; both have been checked in emulators only.</p>
+  <p><b>ZX Spectrum 128K, <code>nano128.tap</code>.</b> The tape holds 75 KB: a loader, the program, and four blocks of weights that the program places into the banks itself. It loads in about 8 minutes. The front end is written in Nanz, the language of the MinZ compiler, on the console made for the Z-machine: ROM font, keyboard scanning, a line editor. Facts are typed one per line, a question starts the computation, and the border colour shows the layer being computed.</p>
   <figure>
-    <img src="zx128.gif" width="704" height="608" alt="Экран ZX Spectrum 128K: вводятся четыре факта и два вопроса, программа отвечает SAFE и KEY">
-    <figcaption>Запись из эмулятора Spectrum 128K (безголовый mzx из MinZ), в настоящем темпе: клавиши нажимаются через матрицу клавиатуры, каждая пауза перед ответом — это 12 секунд расчёта. Не настоящая машина. <a href="zx128.png">Последний кадр</a>.</figcaption>
+    <img src="zx128.gif" width="704" height="608" alt="ZX Spectrum 128K screen: four facts and two questions are typed, the program answers SAFE and KEY">
+    <figcaption>A recording from a Spectrum 128K emulator (MinZ's headless mzx), in real time: keys are pressed through the keyboard matrix, and each pause before an answer is 12 seconds of computation. Not a real machine. <a href="zx128.png">Last frame</a>.</figcaption>
   </figure>
-  <p><b>Agon Light 2, файл <code>NANO.BIN</code>.</b> Тот же код модели работает в режиме Z80 под MOS. Банков там нет, поэтому нужный слой копируется в окно на 15 КБ одной командой LDIR; это около 10 мс на историю. История и вопрос вводятся одной строкой.</p>
+  <p><b>Agon Light 2, <code>NANO.BIN</code>.</b> The same model code runs in Z80 mode under MOS. There are no banks, so the layer that is needed is copied into a 15 KB window with one LDIR; that is about 10 ms per story. The story and the question go on one line.</p>
   <pre><code>Agon Console8 MOS Version 2.3.3 Rainbow
 
 / *load nano.bin
@@ -202,70 +202,71 @@ MIA HAS KEY. TOM HAS COIN. KEY OPENS BOX. COIN OPENS SAFE. WHAT CAN TOM OPEN?
 = SAFE
 &gt; PAT IS IN CAVE. CAVE HAS BED. GUS IS IN SHOP. SHOP HAS LAMP. what can gus see
 = LAMP</code></pre>
-  <p class="meta">Вывод эмулятора Agon (fab-agon-emulator, текстовый режим). Счётчик тиков после ответов убран: в этом прогоне процессор эмулятора не был ограничен по скорости. Графического снимка с Agon пока нет.</p>
-  <p>В эмуляторе Agon с настоящей MOS 60 историй из 60 дали тот же ответ, что эталон. Время там вышло около 3 секунд на историю, но это время по часам на загруженном компьютере, и доверять ему нельзя. Расчёт по таблице тактов eZ80 даёт 0,6 секунды. Настоящее число даст только плата.</p>
+  <p class="meta">Output of an Agon emulator (fab-agon-emulator, text mode). The tick counter after each answer is removed: in this run the emulated CPU was not limited in speed. There is no graphical capture from an Agon yet.</p>
+  <p>In the Agon emulator, with a real MOS, 60 stories of 60 gave the same answer as the reference. Time there came to about 3 seconds per story, but that is wall-clock time on a loaded computer and cannot be trusted. A calculation from the eZ80 cycle table gives 0.6 seconds. Only the board will give the real number.</p>
 </section>
 
 <section>
-  <h2><span class="n">6</span>Честное сравнение</h2>
-  <p>Для этой задачи нейросеть не нужна: обычная программа решает её точно, примерно в 1% памяти и в 0,1% времени.</p>
+  <h2><span class="n">6</span>An honest comparison</h2>
+  <p>This task does not need a neural network: an ordinary program solves it exactly, in about 1% of the memory and 0.1% of the time.</p>
   <div class="tbl"><table>
-    <thead><tr><th></th><th>Разбор текста и таблица фактов</th><th>Двоичная сеть</th></tr></thead>
+    <thead><tr><th></th><th>Text parser and a fact table</th><th>Binary network</th></tr></thead>
     <tbody>
-      <tr><td>Код и данные</td><td>0,5–1 КБ (оценка)</td><td>60 864 байта весов и 9 КБ кода</td></tr>
-      <tr><td>Время на историю</td><td>30–60 тысяч тактов (оценка)</td><td>42 миллиона тактов (измерено)</td></tr>
-      <tr><td>Обычные истории</td><td>1,000</td><td>0,997</td></tr>
-      <tr><td>Новые имена</td><td>1,000</td><td>0,785</td></tr>
-      <tr><td>Незнакомые сочетания</td><td>1,000</td><td>0,982</td></tr>
+      <tr><td>Code and data</td><td>0.5–1 KB (estimate)</td><td>60,864 bytes of weights and 9 KB of code</td></tr>
+      <tr><td>Time per story</td><td>30–60 thousand T-states (estimate)</td><td>42 million T-states (measured)</td></tr>
+      <tr><td>Ordinary stories</td><td>1.000</td><td>0.997</td></tr>
+      <tr><td>New names</td><td>1.000</td><td>0.785</td></tr>
+      <tr><td>Unseen combinations</td><td>1.000</td><td>0.982</td></tr>
     </tbody>
   </table></div>
-  <p>Вся грамматика задачи — три шаблона фактов и пять шаблонов вопросов. Программе достаточно знать девять служебных слов; остальные для неё просто метки, поэтому новые имена ей безразличны. Сеть как раз на новых именах слабее всего.</p>
-  <p>На 8-битных машинах такие вещи делали давно. Интерпретатор micro-PROLOG для Spectrum 48K занимал 14 200 байт, а движок «Хоббита» с разбором полных предложений — около 17 КБ.</p>
-  <p>Что результат всё-таки показывает: сеть с однобитными весами и жёстким вниманием способна выучить связывание («кто с чем») и сложить два факта, включая сочетания, которых не видела. Это проверка возможности, а не доказательство пользы.</p>
+  <p>The whole grammar of the task is three fact templates and five question templates. A program needs to know nine function words; every other word is just a label to it, so new names make no difference. New names are exactly where the network is weakest.</p>
+  <p>8-bit machines did this kind of thing long ago. The micro-PROLOG interpreter for the Spectrum 48K took 14,200 bytes, and the engine of The Hobbit, which parsed full sentences, about 17 KB.</p>
+  <p>What the result does show: a network with one-bit weights and hard attention can learn binding ("who goes with what") and combine two facts, including combinations it never saw. It is a test of possibility, not a proof of usefulness.</p>
 </section>
 
 <section>
-  <h2><span class="n">7</span>Связка с векторным поиском</h2>
-  <p>Жёсткое внимание и векторный поиск <a href="https://github.com/oisee/zvdb-z80">ZVDB</a> — одна и та же операция: найти среди хранимых битовых строк ближайшую к запросу по числу несовпавших битов. Всё сказанное в этом разделе — замысел, ничего из этого не построено.</p>
-  <p>В сети каждая голова делает ровно это на 22 словах истории. ZVDB делает это на тысячах векторов и уже работает на Z80, с той же таблицей popcount.</p>
+  <h2><span class="n">7</span>Joining it with vector search</h2>
+  <p>Hard attention and the vector search of <a href="https://github.com/oisee/zvdb-z80">ZVDB</a> are the same operation: among stored bit strings, find the one closest to the query by the number of mismatching bits. Everything in this section is a plan; none of it is built.</p>
+  <p>In the network each head does exactly that over the 22 words of a story. ZVDB does it over thousands of vectors and already runs on a Z80, with the same popcount table.</p>
   <ul>
-    <li><b>Память больше окна.</b> Сейчас сеть видит не больше 28 слов. Если ключи фактов хранить в ZVDB, голова внимания может искать не по истории на экране, а по базе из тысяч фактов. Сеть остаётся маленькой, а знать может много.</li>
-    <li><b>Сеть как кодировщик.</b> Слой сети превращает слово или предложение в 128 бит. Эти биты можно класть в ZVDB как ключ, и тогда поиск идёт по смыслу, выученному сетью, а не по случайной проекции.</li>
-    <li><b>Поиск как первый шаг ответа.</b> Вопрос кодируется в биты, ZVDB возвращает несколько ближайших фактов, и только они подаются сети. Это тот же приём, что поиск с дополнением у больших моделей, только на 8 битах.</li>
+    <li><b>Memory larger than the window.</b> Today the network sees at most 28 words. If the keys of facts are kept in ZVDB, an attention head can search a base of thousands of facts instead of the story on the screen. The network stays small and can know a lot.</li>
+    <li><b>The network as an encoder.</b> A layer turns a word or a sentence into 128 bits. Those bits can go into ZVDB as a key, and then the search runs on meaning the network learned, not on a random projection.</li>
+    <li><b>Search as the first step of an answer.</b> The question is encoded into bits, ZVDB returns a few nearest facts, and only those are given to the network. This is retrieval augmentation as large models use it, on 8 bits.</li>
   </ul>
-  <p>Открытый вопрос тут один, и он главный: ключи, которые сеть выучила для внимания внутри одной истории, не обязаны быть хорошими ключами для базы. Скорее всего, сеть придётся учить вместе с поиском.</p>
+  <p>There is one open question here, and it is the main one: keys the network learned for attention inside one story need not be good keys for a database. Most likely the network will have to be trained together with the search.</p>
 </section>
 
 <section>
-  <h2><span class="n">8</span>Что ещё можно построить</h2>
-  <p>Самое полезное продолжение — задача, где обычная программа уже не выигрывает заведомо. Ниже идеи по убыванию того, насколько они близки к сделанному; ни одна не проверена.</p>
+  <h2><span class="n">8</span>What else can be built</h2>
+  <p>The most useful next step is a task where an ordinary program no longer wins by default. The ideas below are ordered by how close they are to what exists; none has been tested.</p>
   <ul>
-    <li><b>Мир с перефразировками.</b> Несколько формулировок на каждое отношение, часть из них скрыта от обучения, плюс опечатки. Шаблонный разборщик на скрытых формулировках обязан провалиться, а сеть должна его обойти. Это первая честная витрина для сети.</li>
-    <li><b>Гибрид.</b> Маленькая двоичная сеть превращает предложение в тройку «кто, отношение, что», а дальше работает точная таблица фактов. Имена копируются указателем, поэтому слабость на новых именах исчезает. Оценка времени на Spectrum — меньше секунды.</li>
-    <li><b>Порождение текста.</b> Нынешняя сеть выбирает одно слово из 32, и языковой моделью её назвать нельзя. Та же форма может предсказывать следующее слово и писать короткие фразы; по измеренной цене веса модель на 100 тысяч весов даст несколько слов в секунду.</li>
-    <li><b>Внимание как указатель.</b> Жёсткая голова выдаёт номер слова. Его можно использовать прямо как ответ: «скопируй вот это слово из текста». Тогда словарь ответов не ограничен 32 словами.</li>
-    <li><b>Разбор по головам.</b> Распечатать для каждой истории, куда смотрела каждая из 16 голов, и увидеть алгоритм, который сеть выучила. На сети такого размера это посильно.</li>
-    <li><b>Больше памяти.</b> У Agon 512 КБ, у Scorpion до 1 МБ. В родном 24-битном режиме eZ80 модель может быть раз в восемь больше нынешней.</li>
-    <li><b>Скорость.</b> Считать только те слова, на которые кто-то посмотрит, и не пересчитывать факты, когда меняется только вопрос. Второе возможно потому, что слово смотрит только назад.</li>
-    <li><b>Неполные факты.</b> Задачи вроде «ключ в коробке или в банке» решаются распространением ограничений, как в WFC. Множества вариантов там — битовые маски, пересечение — AND, неопределённость — popcount. Это тот же набор операций, и его можно соединить с сетью, которая читает текст.</li>
+    <li><b>A world with paraphrases.</b> Several wordings per relation, some of them hidden from training, plus typos. A template parser must fail on the hidden wordings, and the network must beat it. That would be the first fair showcase for the network.</li>
+    <li><b>A hybrid.</b> A small binary network turns a sentence into a triple "who, relation, what", and an exact fact table does the rest. Names are copied by pointer, so the weakness on new names goes away. Estimated time on a Spectrum: under a second.</li>
+    <li><b>Generating text.</b> The current network picks one word out of 32 and cannot be called a language model. The same shape can predict the next word and write short phrases; at the measured cost per weight, a model of 100 thousand weights would give a few words per second.</li>
+    <li><b>Attention as a pointer.</b> A hard head outputs a word's position. That can be used directly as the answer: "copy this word from the text". Then the answer vocabulary is not limited to 32 words.</li>
+    <li><b>Reading the heads.</b> Print, for every story, where each of the 16 heads looked, and see the algorithm the network learned. At this size that is feasible.</li>
+    <li><b>More memory.</b> An Agon has 512 KB, a Scorpion up to 1 MB. In the eZ80's native 24-bit mode the model could be about eight times larger than today's.</li>
+    <li><b>Speed.</b> Compute only the words that some head will look at, and do not recompute the facts when only the question changes. The second is possible because a word only looks backwards.</li>
+    <li><b>Incomplete facts.</b> Tasks like "the key is in the box or in the jar" are solved by constraint propagation, as in WFC. Sets of options are bit masks there, intersection is AND, uncertainty is popcount. It is the same set of operations, and it can be joined with a network that reads the text.</li>
   </ul>
 </section>
 
 <section>
-  <h2><span class="n">9</span>Что не проверено</h2>
+  <h2><span class="n">9</span>What has not been checked</h2>
   <ul>
-    <li><b>Настоящее железо.</b> Ни лента, ни файл для Agon на настоящих машинах не запускались. Все числа в статье получены в эмуляторах.</li>
-    <li><b>Время на Spectrum.</b> 12,1 секунды посчитаны без торможения от видеосхемы; на настоящем 128K будет медленнее.</li>
-    <li><b>Время на Agon.</b> Есть только оценки от 0,6 до 3 секунд.</li>
-    <li><b>Загрузчик на BASIC.</b> Его строка разобрана по байтам, но не исполнялась.</li>
-    <li><b>Новые имена.</b> Точность 0,67–0,78 при случайном уровне 0,50. В обучении было всего 20 имён; поможет ли большее число, мы не проверяли.</li>
-    <li><b>Устойчивость обучения.</b> Четыре начальных зерна на 128 каналах дали близкий результат. На 64 каналах из двух зёрен выучилось одно.</li>
-    <li><b>Семь историй из 6000.</b> На них целочисленный эталон расходится с исходной моделью в PyTorch. Причина не найдена; эта проверка делалась на предыдущей обученной модели.</li>
-    <li><b>Оценки для символьного решателя.</b> Он не написан, его размер и время посчитаны на бумаге.</li>
+    <li><b>Real hardware.</b> Neither the tape nor the Agon binary has run on a real machine. Every number in this article comes from emulators.</li>
+    <li><b>Time on the Spectrum.</b> The 12.1 seconds are counted without the slowdown from the video circuitry; a real 128K will be slower.</li>
+    <li><b>Time on the Agon.</b> There are only estimates, from 0.6 to 3 seconds.</li>
+    <li><b>The BASIC loader.</b> Its line was decoded byte by byte but not executed.</li>
+    <li><b>New names.</b> Accuracy is 0.67–0.78 against a chance level of 0.50. Training had only 20 names; whether more would help was not tested.</li>
+    <li><b>Stability of training.</b> Four seeds at 128 channels gave close results. At 64 channels one seed of two learned.</li>
+    <li><b>Seven stories of 6000.</b> On these the integer reference disagrees with the original PyTorch model. The cause was not found; this check was made on the previous trained model.</li>
+    <li><b>Figures for the symbolic solver.</b> It has not been written; its size and time are worked out on paper.</li>
   </ul>
 </section>
 
-<footer>Код, обученная модель и обе сборки лежат в репозитории z80-nano; он пока закрытый. Инструменты: <a href="https://github.com/oisee/minz">MinZ</a>, <a href="https://github.com/oisee/zvdb-z80">ZVDB-Z80</a>.</footer>
+<footer>The code, the trained model and both builds are in the z80-nano repository, which is private for now. Tools: <a href="https://github.com/oisee/minz">MinZ</a>, <a href="https://github.com/oisee/zvdb-z80">ZVDB-Z80</a>.</footer>
 </main>
+
 </body>
 </html>
