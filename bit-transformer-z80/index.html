@@ -105,7 +105,7 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--li
 <header>
   <div class="eyebrow">z80-nano · draft · November 2026</div>
   <h1>A bit transformer on a Z80</h1>
-  <p class="lede">We trained a neural network with attention in which every weight and every activation is one bit, and ran all of it on a Z80. It reads four facts, answers a question that needs two of them combined, and takes 12 seconds to do so on a ZX Spectrum 128K.</p>
+  <p class="lede">We trained a neural network with attention in which every weight and every activation is one bit, and ran all of it on a Z80. It reads four facts, answers a question that needs two of them combined, and on a ZX Spectrum 128K answers in about 3 seconds once it has read the facts (12 seconds for a whole story from scratch).</p>
   <p class="note"><b>Draft.</b> Text and numbers may change. In emulators the result matched the reference bit for bit on 6000 stories; the program has not yet run on real hardware.</p>
 </header>
 
@@ -113,7 +113,7 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--li
   <div class="stats">
     <div class="stat"><b>486,912</b><span>one-bit weights, 60,864 bytes</span></div>
     <div class="stat"><b>0.982</b><span>correct on combinations of facts never seen in training</span></div>
-    <div class="stat"><b>12.1 s</b><span>per story at 3.5 MHz, 42.45 million T-states</span></div>
+    <div class="stat"><b>3.2 s</b><span>per question at 3.5 MHz once the facts are read; 12.1 s for a whole story from scratch</span></div>
     <div class="stat"><b>6000 / 6000</b><span>stories equal to the reference, bit for bit, in the emulator</span></div>
   </div>
 </section>
@@ -175,20 +175,22 @@ footer { color: var(--muted); font-size: 0.88rem; border-top: 1px solid var(--li
     <li><b>Kernel.</b> A row of 128 weights is unrolled code with no loop: 16 times "take a weight byte, XOR, table, add". For the mixing layer with its 640-bit input the count does not fit in a byte, so every 16 bytes the sum is carried into a 16-bit register.</li>
     <li><b>Attention.</b> Comparing two words is four XORs and four table lookups. It costs almost nothing in time: nearly all the time goes into the weight rows.</li>
     <li><b>Saving.</b> The last layer is computed for the last word only, because the answer is read from it.</li>
+    <li><b>Cache.</b> A word only looks backwards, so the bits of the facts do not depend on the question. The program keeps what it has computed and compares the new text with the previous one word by word; only the words after the first difference are computed again.</li>
     <li><b>Output layer.</b> The only place with a multiplication: 32 times, a score is multiplied by a scale in 32-bit integer arithmetic.</li>
   </ul>
   <p><b>Bit-for-bit check.</b> The model has an integer reference in Python. The Z80 program outputs every intermediate bit of every layer and the answer, and they are compared with the reference. On all 6000 test stories all 8.75 MB matched. A second, independent emulator gave the same on 9 stories, including the T-state count.</p>
   <p>The check can fail. Three deliberately broken versions (OR instead of XOR, an inverted weight row, two swapped layers) differ from the reference on every story.</p>
+  <p><b>What the cache gives.</b> Facts are read as they are typed, about 2.4 seconds each. The question then takes 3.2 seconds on average instead of 12.2, and a second question about the same facts 2.6 seconds. This is exact, not an approximation: across 120 stories fed fact by fact, with two questions each, all 720 calls gave the answer of the integer model. A broken version that trusts the cache without comparing the words gives wrong answers on 40 calls of 60.</p>
   <p>Accuracy on the Z80 is that of the reference: 1994 of 2000 on ordinary stories, 1570 of 2000 on new names, 1964 of 2000 on unseen combinations.</p>
 </section>
 
 <section>
   <h2><span class="n">5</span>A tape for the 128K and a binary for the Agon Light 2</h2>
   <p>Two builds exist; both have been checked in emulators only.</p>
-  <p><b>ZX Spectrum 128K, <code>nano128.tap</code>.</b> The tape holds 75 KB: a loader, the program, and four blocks of weights that the program places into the banks itself. It loads in about 8 minutes. The front end is written in Nanz, the language of the MinZ compiler, on the console made for the Z-machine: ROM font, keyboard scanning, a line editor. Facts are typed one per line, a question starts the computation, and the border colour shows the layer being computed.</p>
+  <p><b>ZX Spectrum 128K, <code>nano128.tap</code>.</b> The tape holds 75 KB: a loader, the program, and four blocks of weights that the program places into the banks itself. It loads in about 8 minutes. The front end is written in Nanz, the language of the MinZ compiler, on the console made for the Z-machine: ROM font, keyboard scanning, a line editor. Facts are typed one per line, each fact is read as soon as it is entered, a question starts the answer, and the border colour shows the layer being computed.</p>
   <figure>
-    <img src="zx128.gif" width="704" height="608" alt="ZX Spectrum 128K screen: four facts and two questions are typed, the program answers SAFE and KEY">
-    <figcaption>A recording from a Spectrum 128K emulator (MinZ's headless mzx), in real time: keys are pressed through the keyboard matrix, and each pause before an answer is 12 seconds of computation. Not a real machine. <a href="zx128.png">Last frame</a>.</figcaption>
+    <img src="zx128.gif" width="640" height="480" alt="ZX Spectrum 128K screen: four facts and two questions are typed, the program answers SAFE and KEY">
+    <figcaption>A recording from a Spectrum 128K emulator (MinZ's headless mzx), in real time: keys are pressed through the keyboard matrix; the pause after each fact is about 2.3 seconds of reading, the pause before an answer about 3 seconds. Rendered from dumps of the screen memory, so the border colour is not shown. Not a real machine. <a href="zx128.png">Last frame</a>.</figcaption>
   </figure>
   <p><b>Agon Light 2, <code>NANO.BIN</code>.</b> The same model code runs in Z80 mode under MOS. There are no banks, so the layer that is needed is copied into a 15 KB window with one LDIR; that is about 10 ms per story. The story and the question go on one line.</p>
   <pre><code>Agon Console8 MOS Version 2.3.3 Rainbow
@@ -208,18 +210,19 @@ MIA HAS KEY. TOM HAS COIN. KEY OPENS BOX. COIN OPENS SAFE. WHAT CAN TOM OPEN?
 
 <section>
   <h2><span class="n">6</span>An honest comparison</h2>
-  <p>This task does not need a neural network: an ordinary program solves it exactly, in about 1% of the memory and 0.1% of the time.</p>
+  <p>This task does not need a neural network: an ordinary program solves it exactly, in under 2% of the memory and about 0.1% of the time. We wrote that program to have the number: a parser and a table of facts with a small rule table, in the style of Datalog.</p>
   <div class="tbl"><table>
-    <thead><tr><th></th><th>Text parser and a fact table</th><th>Binary network</th></tr></thead>
+    <thead><tr><th></th><th>Parser and fact table (measured)</th><th>Binary network (measured)</th></tr></thead>
     <tbody>
-      <tr><td>Code and data</td><td>0.5–1 KB (estimate)</td><td>60,864 bytes of weights and 9 KB of code</td></tr>
-      <tr><td>Time per story</td><td>30–60 thousand T-states (estimate)</td><td>42 million T-states (measured)</td></tr>
+      <tr><td>Code and data</td><td>1024 bytes: code 434, tables 130, working memory 460</td><td>60,864 bytes of weights and 9 KB of code</td></tr>
+      <tr><td>Time per story</td><td>45 thousand T-states, 13 ms</td><td>42 million T-states, 12.1 s</td></tr>
       <tr><td>Ordinary stories</td><td>1.000</td><td>0.997</td></tr>
       <tr><td>New names</td><td>1.000</td><td>0.785</td></tr>
       <tr><td>Unseen combinations</td><td>1.000</td><td>0.982</td></tr>
     </tbody>
   </table></div>
-  <p>The whole grammar of the task is three fact templates and five question templates. A program needs to know nine function words; every other word is just a label to it, so new names make no difference. New names are exactly where the network is weakest.</p>
+  <p>The whole grammar of the task is three fact templates and five question templates. The program knows nine function words; every other word is just a label to it, so new names make no difference. New names are exactly where the network is weakest. Its answers equal the oracle on all 6000 test stories, and four deliberately broken versions are caught.</p>
+  <p>Rules are data, not code: a question pattern followed by a chain of relations to follow, forwards or backwards. A new two-step rule costs 8 bytes, a new relation nothing. It is not a full Datalog: relations are single-valued, and there are no variables or recursion.</p>
   <p>8-bit machines did this kind of thing long ago. The micro-PROLOG interpreter for the Spectrum 48K took 14,200 bytes, and the engine of The Hobbit, which parsed full sentences, about 17 KB.</p>
   <p>What the result does show: a network with one-bit weights and hard attention can learn binding ("who goes with what") and combine two facts, including combinations it never saw. It is a test of possibility, not a proof of usefulness.</p>
 </section>
@@ -237,7 +240,20 @@ MIA HAS KEY. TOM HAS COIN. KEY OPENS BOX. COIN OPENS SAFE. WHAT CAN TOM OPEN?
 </section>
 
 <section>
-  <h2><span class="n">8</span>What else can be built</h2>
+  <h2><span class="n">8</span>Does linear attention help?</h2>
+  <p>No, and it solves a problem we do not have. We asked this of the literature and of our own numbers.</p>
+  <ul>
+    <li><b>Where the time goes.</b> At 22 words the attention search is about 4% of the run; the rows of weights are about 90%. The search would start to matter past roughly 300–700 stored items per head.</li>
+    <li><b>It does not fit bits.</b> Linear attention keeps its memory in multi-bit counters, and a 32-bit key holds at most 32 clean associations (<a href="https://arxiv.org/abs/2102.11174">Schlag et al.</a>). Our copy of the matched word is exact.</li>
+    <li><b>What does fit.</b> Attention within hash buckets, as in the <a href="https://arxiv.org/abs/2001.04451">Reformer</a>, and networks with an external memory. For binary keys the hash is a subset of the key's bits, which is the index ZVDB already has.</li>
+    <li><b>A limit worth knowing.</b> Transformers with this kind of hard attention can do a fixed number of lookup steps, but not counting, parity or majority across words (<a href="https://arxiv.org/abs/2204.06618">Hao, Angluin, Frank</a>). "How many keys does Mia have" is out of reach for this design.</li>
+    <li><b>One more exact saving, measured but not built.</b> Heads often look at the same word: in the first three layers only 46% of (head, source word) pairs are distinct. Computing each pair once would cut the mixing layer to about 57% of its cost for a whole story.</li>
+  </ul>
+  <p class="meta">The papers were read at the level of their abstracts.</p>
+</section>
+
+<section>
+  <h2><span class="n">9</span>What else can be built</h2>
   <p>The most useful next step is a task where an ordinary program no longer wins by default. The ideas below are ordered by how close they are to what exists; none has been tested.</p>
   <ul>
     <li><b>A world with paraphrases.</b> Several wordings per relation, some of them hidden from training, plus typos. A template parser must fail on the hidden wordings, and the network must beat it. That would be the first fair showcase for the network.</li>
@@ -252,16 +268,16 @@ MIA HAS KEY. TOM HAS COIN. KEY OPENS BOX. COIN OPENS SAFE. WHAT CAN TOM OPEN?
 </section>
 
 <section>
-  <h2><span class="n">9</span>What has not been checked</h2>
+  <h2><span class="n">10</span>What has not been checked</h2>
   <ul>
     <li><b>Real hardware.</b> Neither the tape nor the Agon binary has run on a real machine. Every number in this article comes from emulators.</li>
-    <li><b>Time on the Spectrum.</b> The 12.1 seconds are counted without the slowdown from the video circuitry; a real 128K will be slower.</li>
+    <li><b>Time on the Spectrum.</b> The 12.1 and 3.2 seconds are counted without the slowdown from the video circuitry; a real 128K will be slower.</li>
     <li><b>Time on the Agon.</b> There are only estimates, from 0.6 to 3 seconds.</li>
     <li><b>The BASIC loader.</b> Its line was decoded byte by byte but not executed.</li>
     <li><b>New names.</b> Accuracy is 0.67–0.78 against a chance level of 0.50. Training had only 20 names; whether more would help was not tested.</li>
     <li><b>Stability of training.</b> Four seeds at 128 channels gave close results. At 64 channels one seed of two learned.</li>
     <li><b>Seven stories of 6000.</b> On these the integer reference disagrees with the original PyTorch model. The cause was not found; this check was made on the previous trained model.</li>
-    <li><b>Figures for the symbolic solver.</b> It has not been written; its size and time are worked out on paper.</li>
+    <li><b>The symbolic program.</b> Measured in the same emulator only, and compared with the network on this one task.</li>
   </ul>
 </section>
 
