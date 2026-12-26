@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en" data-ru="Горка в шлеме"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>The Slide, in a headset</title><style>
+body { margin: 0; background: #14161f; color: #e9e6e0; font: 20px/1.45 system-ui, sans-serif; } main { max-width: 900px; margin: 0 auto; padding: 24px; } h1 { font-weight: 300; letter-spacing: .2em; font-size: 34px; margin: 0 0 8px; } #buttons { display: flex; gap: 14px; flex-wrap: wrap; } #flat { display: flex; gap: 14px; flex-wrap: wrap; margin: 0 0 14px; } #flat p { flex: 1 1 100%; margin: 4px 0 0; color: #b9b5ad; font-size: 17px; } #buttons:empty { display: none; }
+#vrlab { flex: 1 1 100%; color: #b9b5ad; font-size: 17px; } button.flat { background: #3c5f8a; }
+body.flat { overflow: hidden; } body.flat #c { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 10; touch-action: none; background: #000; cursor: grab; } body.flat #c:active { cursor: grabbing; }
+#fbar { display: none; } body.flat #fbar { display: flex; position: fixed; top: 10px; right: 10px; z-index: 11; gap: 8px; opacity: .45; } body.flat #fbar:hover { opacity: 1; }
+#fbar button { flex: none; padding: 8px 14px; font-size: 16px; background: #1c1f2acc; } #fbar button.on { background: #d9a83f; color: #1c1f2a; }
+#pics { display: flex; gap: 10px; align-items: center; margin: 12px 0; } #pics button { flex: 0 1 230px; padding: 10px 14px; background: #343a4a; } #pics button.on { background: #d9a83f; color: #1c1f2a; } button { font: inherit; flex: 1 1 220px; padding: 20px; border: 0; border-radius: 10px; background: #2f7d6b; color: #fff; text-align: left; } button b { display: block; font-size: 26px; } button small { color: #d6ebe4; } button:disabled { background: #333845; color: #888; } canvas { width: 100%; display: block; margin: 16px 0; background: #222; border-radius: 8px; } pre { font-size: 13px; color: #9aa3b5; white-space: pre-wrap; }
+</style></head><body><main><h1 data-ru="Горка, которую нам обещали">The Slide We Were Promised</h1><p id="say" data-ru="Зажигаю окна…">Lighting the windows…</p><div id="buttons"></div><div id="flat"></div><div id="pics"></div><canvas id="c" width="960" height="540"></canvas><div id="fbar"></div>
+<p data-ru="В пути щепоть или курок ставит на паузу. Держать дольше секунды: сразу выйти. Можно сидеть, можно стоять: под вами санки. Вокруг должно быть свободно на вытянутую руку.">While riding, a pinch or the trigger pauses. Hold it longer than a second to leave at once. You may sit or stand: the sled is under you. Keep an arm's length free around you.</p><pre id="log"></pre></main><script>
+// the start interface in English unless ?lang=ru (kept on the device, as main.js does it)
+(function () { var q = null; try { q = new URLSearchParams(location.search).get('lang'); if (q) localStorage.setItem('xr/lang', q); q = q || localStorage.getItem('xr/lang'); } catch (_) {} window.__ru = q === 'ru'; if (__ru) { document.documentElement.lang = 'ru'; document.title = document.documentElement.dataset.ru; document.querySelectorAll('body [data-ru]').forEach(function (e) { e.textContent = e.dataset.ru; }); } })();
+</script><script>
+// records and notes go to `runs` beside the page (and pictures to `shots`) only where the host takes them: on a plain static host the first
+// answer that is not ok (404, 405, 501, no network) stops every later one, and what waited for that answer is dropped, so nothing is retried
+window.__post = function (u, body, type) { var s = (window.__posts = window.__posts || {}), q = s[u] = s[u] || { ok: null, wait: [] }; if (q.ok === false) return; if (q.ok === null && q.busy) { if (q.wait.length < 40) q.wait.push([body, type]); return; } q.busy = true;
+  var go = function (b, t) { return fetch(u, { method: 'POST', body: b, headers: t ? { 'Content-Type': t } : undefined }); };
+  try { go(body, type).then(function (r) { q.ok = r.ok; q.status = r.status; var w = q.wait.splice(0); if (r.ok) w.forEach(function (x) { go(x[0], x[1]).catch(function () {}); }); }, function () { q.ok = false; q.status = 'down'; q.wait.length = 0; }); } catch (_) { q.ok = false; } };
+</script><script>
+// tells the page and the Mac what went wrong before main.js could (a headset has no console to look at)
+window.__early = function (m) { try { document.getElementById('say').textContent = (__ru ? 'Ошибка: ' : 'Error: ') + m; __post('runs', JSON.stringify({ note: 'early', message: String(m).slice(0, 1500), agent: navigator.userAgent })); } catch (_) {} };
+addEventListener('error', function (e) { __early((e.message || (__ru ? 'не загрузился файл ' : 'a file did not load: ') + ((e.target && (e.target.src || e.target.href)) || '?')) + ' ' + (e.filename || '') + ':' + (e.lineno || '')); }, true);
+addEventListener('unhandledrejection', function (e) { __early('rejection: ' + ((e.reason && (e.reason.stack || e.reason.message)) || e.reason)); });
+setTimeout(function () { if (!window.VR) __early((__ru ? '20 с без ответа; READY=' : 'no answer for 20 s; READY=') + !!window.READY + ', APP=' + !!window.APP); }, 20000);
+</script><script type="module" src="main.js"></script></body></html>
