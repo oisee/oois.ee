@@ -1,0 +1,10 @@
+// The lake (baked by tools/mods/lake.js): ice that shows the sky, with cracks; water in summer.
+import { LAND_V, LAND_F, SKY } from './world.js';
+let P; const F = ({ ins, colour, extra }) => LAND_F({ ins, colour }).replace('void main(){', extra + '\nvoid main(){').replace('precision mediump float;', 'precision highp float;');
+export default { name: 'lake',
+  make(w) { P = w.program([LAND_V({ ins: 'layout(location=2) in vec2 aT;', outs: 'out vec3 vE; out vec2 vT;', pass: 'vE = e; vT = p.xz - uO.xz;' }), F({ ins: 'in vec3 vE; in vec2 vT; uniform sampler2D uD; uniform vec3 uSunA, uSunB; uniform float wFan, uT;', colour: 'lake()', extra: `${SKY}
+vec3 lake(){ vec3 d = normalize(vE); float rip = (texture(uD, vT*0.09 + uT*0.011).g - texture(uD, vT*0.13 - uT*0.016).g)*vM; vec3 n = normalize(vec3(rip*0.35, 1., rip*0.25)), r = reflect(d, n); float fr = 0.3 + 0.6*pow(1. - max(-d.y, 0.), 5.); vec3 s = skyAt(normalize(vec3(r.x, abs(r.y), r.z)), normalize(mix(uSunA, uSunB, vM)), wFan, vM);
+  float far = length(vE), cr = smoothstep(0.43, 0.33, texture(uD, vT*0.021).r) + 0.6*smoothstep(0.42, 0.34, texture(uD, vT*0.083 + 0.3).r); vec3 ice = mix(hexc(0xa6b5cb), hexc(0xc1cce0), 0.45)*(0.9 + 0.2*texture(uD, vT*0.4).g), water = mix(hexc(0x30352a), hexc(0x61687d), 0.55); vec3 c = mix(mix(ice, water, vM), s, fr*mix(0.75, 0.6, vM)); return mix(c, hexc(0xf6f5fa), cr*0.6*(1. - vM)*exp(-far*0.012)); }` })]); },
+  piece(w, m, b) { const gl = w.gl, q = w.mesh(new Float32Array(b, 0, m.vertices * 6), new Uint32Array(b, m.vertices * 24, m.indices), 24, [[0, 3, gl.FLOAT, 0], [1, 1, gl.FLOAT, 12], [2, 2, gl.FLOAT, 16]]); return { m: q }; },
+  draw(w, p, x) { const gl = w.gl; w.light(P, x.vp, x.eye, x.L); gl.uniform3f(P.u.uO, ...x.o); gl.uniform1f(P.u.uT, x.L.t || 0); gl.uniform1i(P.u.uD, 2); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, w.detail); gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(p.m.a); gl.drawElements(gl.TRIANGLES, p.m.n, gl.UNSIGNED_INT, 0); x.count.draws++; x.count.triangles += p.m.n / 3; },
+  drop(w, p) { w.gl.deleteVertexArray(p.m.a); } };

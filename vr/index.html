@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VR and live demos</title>
+<meta name="description" content="Rides and fractals drawn live in the browser: watch them on a screen, look around with the mouse, or step in with a VR headset.">
+<style>
+  html { color-scheme: dark; }
+  body { margin: 0; background: #0c1626; color: #e8eef7; font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 46rem; margin: 0 auto; padding: 2rem 1.1rem 4rem; }
+  h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 .3em; text-wrap: balance; }
+  h2 { font-size: 1.3rem; line-height: 1.25; margin: 0 0 .3em; text-wrap: balance; }
+  p { margin: .5em 0; color: #b9c6d8; }
+  section { margin: 2.2rem 0 0; padding: 1.3rem 1.2rem 1.4rem; border-radius: .8rem; background: #132238; }
+  .go { display: flex; flex-wrap: wrap; gap: .6rem; margin: 1rem 0 .2rem; }
+  .go a { flex: 1 1 14rem; padding: .65em 1em; border-radius: .5em; background: #2a4366; color: #e8eef7; font-weight: 600; text-decoration: none; }
+  .go a.main { background: #f2b45a; color: #1a1206; }
+  .go a small { display: block; font-weight: 400; color: inherit; opacity: .8; }
+  .go a:hover { filter: brightness(1.12); }
+  .go a:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  .tube { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: .8rem; margin: 1.1rem 0 0; }
+  .tube figure { margin: 0; }
+  .tube iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: .5rem; background: #000; }
+  .tube figcaption { color: #8fa0b6; font-size: .85rem; margin-top: .3rem; }
+  small, .note { color: #8fa0b6; font-size: .88rem; }
+  a { color: #8fd0ea; }
+  nav { margin-bottom: 1.4rem; font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="../">oisee</a></nav>
+  <h1>VR and live demos</h1>
+  <p>Everything here is drawn live in the browser; nothing is a video unless it says YouTube. Each piece works on a plain screen, and the VR pages also open in a headset browser (Quest, Pico, Vision Pro) with no install.</p>
+
+  <section id="gorka">
+    <h2>The Slide We Were Promised</h2>
+    <p>A New Year sledge ride through an impossible panel-block town: three minutes downhill, from the yard to the window.</p>
+    <div class="go">
+      <a class="main" href="../gorka/film/">Watch in the browser<small>the demo, as a film</small></a>
+      <a class="main" href="../gorka/vr/">Ride in VR<small>or interactively in the browser, looking around with the mouse</small></a>
+      <a href="https://youtu.be/KNEvzE-b4Gs">YouTube<small>flat video</small></a>
+      <a href="https://youtu.be/z1eopn7UW-s">YouTube 360<small>drag to look around, or open it in a headset</small></a>
+    </div>
+    <div class="tube">
+      <figure><iframe src="https://www.youtube-nocookie.com/embed/KNEvzE-b4Gs" title="The Slide, flat video" loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe><figcaption>Flat video</figcaption></figure>
+      <figure><iframe src="https://www.youtube-nocookie.com/embed/z1eopn7UW-s" title="The Slide, 360 video" loading="lazy" allow="fullscreen; picture-in-picture; encrypted-media; accelerometer; gyroscope" allowfullscreen></iframe><figcaption>360 video: drag inside the picture</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="spusk">
+    <h2>Descent</h2>
+    <p>One continuous run down a mountain with no cuts: a rock couloir, open highland, forest and a frozen lake, on skis and on a bicycle. Three presets, from calm to extreme.</p>
+    <div class="go">
+      <a class="main" href="../spusk/vr/">Ride in VR<small>needs a VR headset; there is no flat view yet</small></a>
+    </div>
+    <p class="note">About 155 MB loads on the first visit.</p>
+  </section>
+
+  <section id="fractals">
+    <h2>Kali's fractals, in a headset</h2>
+    <p>Three Shadertoy fractals by Kali, ray-marched for two eyes so you can stand inside them: Fractal Cartoon, Generators Redux and Ancient Temple.</p>
+    <div class="go">
+      <a class="main" href="../fractals/">Enter in VR<small>or the flat view in the browser, looking around with the mouse</small></a>
+    </div>
+    <p class="note">The fractals are not ours. They are by <a href="https://www.shadertoy.com/user/Kali">Kali</a> on Shadertoy, used under <a href="https://creativecommons.org/licenses/by-nc-sa/3.0/">CC BY-NC-SA 3.0</a>; the rainbow in Fractal Cartoon follows <a href="https://www.shadertoy.com/view/4dXGWH">mu6k's Nyan Cat</a>. Our changes (two-eye rendering, the headset page) are shared under the same licence.</p>
+  </section>
+</main>
+</body>
+</html>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Kali's fractals, in a headset</title><style>
+body { margin: 0; background: #14161f; color: #e9e6e0; font: 19px/1.45 system-ui, sans-serif; } main { max-width: 980px; margin: 0 auto; padding: 22px; } h1 { font-weight: 300; letter-spacing: .15em; font-size: 32px; margin: 0 0 6px; }
+.credit { color: #c9c2ff; font-size: 16px; margin: 0 0 14px; } .credit div { margin: 2px 0; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: stretch; margin: 8px 0; } .row > span { flex: 0 0 110px; color: #aab0bd; padding-top: 12px; }
+button { font: inherit; flex: 1 1 150px; padding: 10px 14px; border: 0; border-radius: 9px; background: #343a4a; color: #f3f0ea; text-align: left; } button b { display: block; font-size: 20px; } button small { color: #b9bfcc; font-size: 14px; }
+button.on { background: #d9a83f; color: #1c1f2a; } button.on small { color: #3a3320; } .go { display: flex; gap: 12px; margin: 16px 0; } .go button { background: #2f7d6b; color: #fff; font-size: 22px; padding: 18px; } button:disabled { background: #333845; color: #888; }
+canvas { width: 100%; display: block; margin: 12px 0; background: #222; border-radius: 8px; touch-action: none; } pre { font-size: 13px; color: #9aa3b5; white-space: pre-wrap; } p.small { color: #aab0bd; font-size: 16px; }
+</style></head><body><main>
+<h1>Kali's fractals, in a headset</h1>
+<div class="credit">
+<div>Fractal Cartoon by Kali (Shadertoy), CC BY-NC-SA 3.0; its rainbow after mu6k's Nyan Cat code (Shadertoy 4dXGWH)</div>
+<div>Generators Redux by Kali (Shadertoy), CC BY-NC-SA 3.0</div>
+<div>Ancient Temple by Kali (Shadertoy), CC BY-NC-SA 3.0</div>
+<div style="color:#8b90a0">Not ours: adapted here for two eyes (screen effects and the Nyan Cat left out); private, non-commercial use.</div>
+</div>
+<p id="say">Loading…</p>
+<div id="choices"></div>
+<div class="go"><button id="vr" disabled>Enter VR</button><button id="flat">Flat view (mouse)</button><button id="shot" style="flex:0 1 200px;background:#343a4a">Screenshot (S)</button></div>
+<p class="small">In the headset: a tap of the trigger or a pinch pauses and continues (continuing also recentres you); hold it over a second to leave; Sticks fly freely: the right stick banks and pitches, the left is throttle (forward/back) and yaw; any stick takes over from the rails, B or Y returns to them. A or X takes a screenshot (a sharp still of that moment; the edge of the view flashes white). The picture is marched at a reduced resolution that adjusts itself to hold the headset's frame rate.</p>
+<canvas id="c" width="960" height="540"></canvas><pre id="log"></pre></main>
+<script>
+// tells the page and the Mac what went wrong before main.js could (a headset has no console to look at)
+window.__early = function (m) { try { document.getElementById('say').textContent = 'Error: ' + m; fetch('runs', { method: 'POST', body: JSON.stringify({ note: 'early', message: String(m).slice(0, 1500), agent: navigator.userAgent }) }); } catch (_) {} };
+addEventListener('error', function (e) { __early((e.message || 'a file did not load: ' + ((e.target && (e.target.src || e.target.href)) || '?')) + ' ' + (e.filename || '') + ':' + (e.lineno || '')); }, true);
+setTimeout(function () { if (!window.READY) __early('no answer for 20 s'); }, 20000);
+</script><script type="module" src="main.js"></script></body></html>
